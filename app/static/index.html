@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>圖文拆剪師：簡報 × PDF 秒改工坊</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-logo" aria-hidden="true">✂️</div>
+      <div class="brand-text">
+        <h1>圖文拆剪師：簡報 × PDF 秒改工坊</h1>
+        <span id="projectTitleBadge" class="project-pill">尚未載入檔案</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="mode-switcher" role="group" aria-label="執行模式切換">
+        <button id="modeZeroApiBtn" class="mode-btn active" data-mode="zero_api" type="button">
+          🤝 零 API 網頁協作（免金鑰）
+        </button>
+        <button id="modeApiBtn" class="mode-btn" data-mode="api" type="button">
+          ⚡ API 全自動模式
+        </button>
+      </div>
+      <button id="openSettingsBtn" class="btn btn-outline btn-sm" type="button" title="設定 Gemini API 金鑰">
+        <span id="apiKeyDot" class="status-dot"></span>
+        🔑 金鑰設定
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <div class="export-dropdown" id="exportDropdown">
+        <button id="exportMoreBtn" class="btn btn-outline" type="button" disabled>
+          ⬇️ 匯出 PDF / 圖片 / 素材 ▾
+        </button>
+        <div id="exportMenu" class="dropdown-menu hidden">
+          <button id="exportPdfBtn" class="dropdown-item" type="button">
+            <span>📄 下載無縫修改後 PDF</span>
+            <small>保留原 A4 / 16:9 尺寸＋保護格線與紙張融合質感</small>
+          </button>
+          <div class="dropdown-divider"></div>
+          <button id="exportMergedPngBtn" class="dropdown-item" type="button">
+            <span>🖼️ 下載本頁合併圖片 (.png)</span>
+            <small>直接輸出本頁套用修改後的完整高畫質圖</small>
+          </button>
+          <button id="exportMergedAllBtn" class="dropdown-item" type="button">
+            <span>🖼️ 下載全部合併圖片 (.zip)</span>
+            <small>將所有頁面一次合併打包為高畫質 PNG</small>
+          </button>
+          <div class="dropdown-divider"></div>
+          <button id="exportZipBtn" class="dropdown-item" type="button">
+            <span>📦 下載 PNG+SVG 去背素材包 (.zip)</span>
+            <small>含乾淨底圖、獨立透明 PNG 與彩色 SVG</small>
+          </button>
+        </div>
+      </div>
+      <button id="exportPptxBtn" class="btn btn-primary" type="button" disabled>
+        📊 下載 .pptx
+      </button>
+    </div>
+  </header>
+
+  <!-- 3-Column Studio Workspace -->
+  <main class="studio-layout">
+    <!-- LEFT COLUMN: PDF Upload & Slide Thumbnails -->
+    <aside class="sidebar-left">
+      <div class="sidebar-actions">
+        <label class="btn btn-secondary btn-block upload-pdf-label" for="pdfFileInput">
+          📂 上傳 PDF / PPT / 圖片
+        </label>
+        <input id="pdfFileInput" type="file" accept=".pdf,.pptx,.ppt,.png,.jpg,.jpeg,.webp,.bmp,application/pdf,image/*" hidden />
+        <button id="loadDemoBtn" class="btn btn-accent btn-block btn-sm" type="button">
+          ✨ 範例 1：光合作用 16:9 簡報
+        </button>
+        <button id="loadDemoA4Btn" class="btn btn-outline btn-block btn-sm" type="button">
+          📄 範例 2：A4 掃描考卷（標楷體）
+        </button>
+      </div>
+
+      <div class="sidebar-section-header">
+        <span>簡報頁面縮圖</span>
+        <span id="slideCountBadge" class="badge">0 頁</span>
+      </div>
+
+      <div id="thumbnailList" class="thumbnail-list">
+        <div class="empty-thumb-hint">
+          請上傳 NotebookLM 匯出的 PDF，<br />或點擊上方按鈕載入內建教學範例。
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER COLUMN: Interactive 16:9 Canvas -->
+    <section class="canvas-stage">
+      <div class="canvas-toolbar">
+        <div class="toolbar-group">
+          <button id="scanSlideBtn" class="btn btn-indigo btn-sm" type="button" disabled>
+            🔍 AI 智慧掃描本頁區塊
+          </button>
+          <div class="divider-v"></div>
+          <div class="tool-segmented" role="group" aria-label="畫布操作工具">
+            <button id="toolSelectBtn" class="tool-btn active" data-tool="select" type="button">
+              👆 選取 / 拖曳預覽
+            </button>
+            <button id="toolDrawTextBtn" class="tool-btn" data-tool="draw_text" type="button">
+              ✏️ 手動框選改字
+            </button>
+            <button id="toolDrawObjectBtn" class="tool-btn" data-tool="draw_object" type="button">
+              🧩 手動框選抽離物件
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <div class="bg-toggle" role="group" aria-label="底圖切換">
+            <button id="viewOrigBgBtn" class="mini-toggle active" type="button">原圖</button>
+            <button id="viewCleanBgBtn" class="mini-toggle" type="button" disabled>乾淨底圖</button>
+          </div>
+          <button id="clearCleanBgBtn" class="btn btn-danger-ghost btn-xs hidden" type="button" title="移除本頁回傳的乾淨底圖，恢復只使用原圖">
+            ✕ 清除底圖
+          </button>
+          <label class="check-inline" title="在畫布上即時預覽修改後的文字排版">
+            <input id="toggleTextPreview" type="checkbox" checked />
+            <span>預覽文字</span>
+          </label>
+          <label class="check-inline" title="顯示獨立抽離後的透明物件圖層，可用滑鼠拖曳">
+            <input id="toggleObjectLayers" type="checkbox" checked />
+            <span>透明圖層</span>
+          </label>
+          <button id="playAnimBtn" class="btn btn-outline btn-xs" type="button" disabled title="試播物件進場與浮動動畫手感">
+            ▶ 試播動畫
+          </button>
+          <button id="resetPosBtn" class="btn btn-outline btn-xs" type="button" disabled title="將拖動過的物件全部歸回原位">
+            ↺ 歸位
+          </button>
+        </div>
+      </div>
+
+      <div class="canvas-viewport" id="canvasViewport">
+        <!-- Empty Welcome Screen -->
+        <div id="welcomeCard" class="welcome-card">
+          <div class="welcome-icon">✂️</div>
+          <h2>簡報圖文物件一鍵拆剪，掃描 PDF 輕鬆秒改文字！</h2>
+          <p>
+            專為台灣老師打造：支援上傳 PDF、PPT 與單張圖片（16:9 簡報與 A4 直／橫式文件），
+            主打<strong>簡報圖文拆剪做動畫</strong>與<strong>PDF 少量精準文字修正（含特殊藝術字 Gemini 無縫融合）</strong>，輕鬆匯出 PPTX、無縫 PDF 與合併高畫質圖片！
+          </p>
+          <div class="welcome-actions">
+            <button id="welcomeDemoBtn" class="btn btn-primary btn-lg" type="button">
+              ✨ 載入 16:9 簡報範例（光合作用）
+            </button>
+            <button id="welcomeDemoA4Btn" class="btn btn-accent btn-lg" type="button">
+              📄 載入 A4 掃描考卷範例
+            </button>
+            <label class="btn btn-outline btn-lg" for="pdfFileInput">
+              📂 上傳 PDF / PPT / 圖片
+            </label>
+          </div>
+          <div class="welcome-features">
+            <div class="feat-chip">✅ 支援 PDF / PPTX / 單圖 / A4直橫</div>
+            <div class="feat-chip">✅ 自動辨識標楷體／正黑體與保護格線</div>
+            <div class="feat-chip">✅ 特殊字體交由 Gemini 無縫改字</div>
+            <div class="feat-chip">✅ 匯出 PPTX / 無縫 PDF / 合併圖片</div>
+          </div>
+        </div>
+
+        <!-- 16:9 Interactive Slide Board -->
+        <div id="slideBoard" class="slide-board hidden">
+          <img id="slideBaseImg" class="slide-base-img" alt="簡報預覽畫布" draggable="false" />
+          <div id="extractedLayersContainer" class="layers-overlay"></div>
+          <div id="textPreviewContainer" class="layers-overlay pointer-none"></div>
+          <div id="boxesOverlay" class="boxes-overlay"></div>
+          <div id="drawMarquee" class="draw-marquee hidden"></div>
+        </div>
+      </div>
+
+      <div class="canvas-statusbar">
+        <span id="toolHintText">💡 提示：載入簡報後，可直接點選區塊修改文字，或拖曳已抽離的透明物件預覽動畫手感。</span>
+        <span id="canvasMetaText" class="meta-mono">16:9 (13.333" × 7.5")</span>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Inspector, Proactive Object Checklist & Execution Console -->
+    <aside class="sidebar-right">
+      <div class="right-tabs" role="tablist">
+        <button id="tabEditBtn" class="right-tab active" data-tab="edit" type="button">
+          🎨 區塊與物件設定
+        </button>
+        <button id="tabExecuteBtn" class="right-tab" data-tab="execute" type="button">
+          🚀 拆解執行與回傳
+        </button>
+      </div>
+
+      <!-- TAB 1: Properties & Proactive Object Prompting -->
+      <div id="panelEdit" class="right-panel-body">
+        <!-- Context-Sensitive Inspector -->
+        <div class="card">
+          <div class="card-title">
+            <span>目前選取區塊屬性</span>
+            <span id="selectedBadge" class="badge badge-muted">未選取</span>
+          </div>
+
+          <div id="noSelectionBox" class="empty-card-msg">
+            點選畫布上的 <strong>藍色文字框</strong> 或 <strong>綠色物件框</strong> 即可微調屬性，
+            或使用上方工具拖曳新增框選區域。
+          </div>
+
+          <!-- Text Edit Form -->
+          <div id="textEditForm" class="prop-form hidden">
+            <div class="form-row">
+              <label>文字處理方式（同一頁各區塊可自由混搭！）</label>
+              <div class="edit-mode-segmented" role="group" aria-label="文字處理方式">
+                <button id="editModeOverlayBtn" class="edit-mode-btn active" data-edit-mode="overlay" type="button">
+                  📝 疊加可編輯字
+                </button>
+                <button id="editModeGeminiBtn" class="edit-mode-btn" data-edit-mode="gemini_render" type="button">
+                  🎨 Gemini無縫改字
+                </button>
+                <button id="editModeEraseBtn" class="edit-mode-btn" data-edit-mode="erase_only" type="button">
+                  🧹 刪字變空白
+                </button>
+              </div>
+              <div id="editModeHint" class="edit-mode-hint">
+                擦除原字後，由軟體疊加真正可編輯的微軟正黑體／標楷體文字方塊。
+              </div>
+            </div>
+            <div class="form-row" id="newTextRow">
+              <label for="inputNewText">替換後的新文字</label>
+              <textarea id="inputNewText" rows="3" placeholder="輸入要改寫成的新文字..."></textarea>
+            </div>
+            <input id="inputEraseOnly" type="checkbox" hidden />
+            <div class="form-row">
+              <label for="inputFontFamily">字體選擇（系統已依來源筆觸自動偵測）</label>
+              <select id="inputFontFamily">
+                <option value="Microsoft JhengHei">微軟正黑體（預設）</option>
+                <option value="DFKai-SB">標楷體（考卷／公文常用）</option>
+              </select>
+            </div>
+            <div class="prop-grid-2">
+              <div class="form-row">
+                <label for="inputFontPt">字級 (pt)</label>
+                <input id="inputFontPt" type="number" min="8" max="96" value="28" />
+              </div>
+              <div class="form-row">
+                <label for="inputAlign">對齊方式</label>
+                <select id="inputAlign">
+                  <option value="left">靠左對齊</option>
+                  <option value="center">置中對齊</option>
+                  <option value="right">靠右對齊</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="inputColorHex">文字顏色（點色塊開啟調色盤）</label>
+              <div class="color-picker-wrap">
+                <button id="colorSwatchTrigger" class="color-swatch-btn color-swatch-btn-wide" type="button" title="點擊開啟 Windows 調色盤選色">
+                  <span id="colorSwatchPreview" class="color-swatch-fill" style="background:#0F172A"></span>
+                  <span class="color-swatch-label">🎨 調色盤</span>
+                </button>
+                <input id="inputColorHex" type="text" value="#0F172A" maxlength="7" title="點擊開啟調色盤或直接輸入色碼" />
+                <input id="inputColorPicker" type="color" value="#0F172A" class="sr-only-color" tabindex="-1" />
+              </div>
+            </div>
+            <div class="form-row-between">
+              <label class="checkbox-label">
+                <input id="inputBold" type="checkbox" />
+                <span>粗體顯示</span>
+              </label>
+              <button id="deleteSelectedTextBtn" class="btn btn-danger-ghost btn-xs" type="button">
+                🗑️ 刪除此文字區
+              </button>
+            </div>
+          </div>
+
+          <!-- Object Edit Form -->
+          <div id="objectEditForm" class="prop-form hidden">
+            <div class="form-row">
+              <label for="inputObjLabel">物件中文名稱（將作為 PPT 選取範圍窗格名稱）</label>
+              <input id="inputObjLabel" type="text" placeholder="例如：葉綠體構造插圖" />
+            </div>
+            <div class="form-row-between">
+              <label class="checkbox-label">
+                <input id="inputObjSelected" type="checkbox" checked />
+                <span>抽離為獨立可移動透明圖層</span>
+              </label>
+              <button id="deleteSelectedObjBtn" class="btn btn-danger-ghost btn-xs" type="button">
+                🗑️ 刪除此物件
+              </button>
+            </div>
+            <div id="objAssetStatusBox" class="asset-status-box"></div>
+          </div>
+        </div>
+
+        <!-- Proactive Object Prompting Card -->
+        <div class="card card-highlight">
+          <div class="card-title">
+            <span>🎯 要把哪些物件變成獨立動畫圖層？</span>
+            <div class="card-title-actions">
+              <span id="objCountBadge" class="badge badge-emerald">0 個</span>
+              <button id="clearAllObjectsBtn" class="btn-remove-row hidden" type="button" title="一次取消本頁全部待抽離物件">全部取消</button>
+            </div>
+          </div>
+          <p class="card-subtitle">
+            勾選並命名插圖，不想要的項目可直接點右側「取消」移除；處理後即可在畫布拖曳測試並以中文命名匯出 PPTX！
+          </p>
+          <div id="proactiveObjectList" class="checklist-container">
+            <div class="empty-card-msg">尚未偵測到物件，請點擊「AI 智慧掃描」或「手動框選抽離物件」。</div>
+          </div>
+        </div>
+
+        <!-- Text Edits Summary Card -->
+        <div class="card">
+          <div class="card-title">
+            <span>✏️ 本頁文字修改清單</span>
+            <div class="card-title-actions">
+              <span id="textCountBadge" class="badge badge-blue">0 個</span>
+              <button id="clearAllTextsBtn" class="btn-remove-row hidden" type="button" title="一次取消本頁全部文字修改框">全部取消</button>
+            </div>
+          </div>
+          <div id="textEditList" class="checklist-container">
+            <div class="empty-card-msg">尚未標記文字修改區。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Dual-Mode Execution & Layer Return -->
+      <div id="panelExecute" class="right-panel-body hidden">
+        <!-- MODE B: Zero-API Web Collaboration -->
+        <div id="zeroApiSection">
+          <div class="card card-teal">
+            <div class="card-title">
+              <span>🤝 零 API 網頁協作流程（免金鑰）</span>
+            </div>
+            <p class="card-subtitle">
+              步驟：下載「本頁原圖」＋「標註輔助圖」一起上傳給 Gemini 網頁版，再複製下方純提示詞貼上即可。
+            </p>
+            <div class="btn-row-2">
+              <button id="downloadOrigBtn" class="btn btn-secondary btn-sm" type="button" disabled>
+                📄 下載本頁原圖
+              </button>
+              <button id="downloadGuideBtn" class="btn btn-outline btn-sm" type="button" disabled>
+                🖼️ 下載標註輔助圖
+              </button>
+            </div>
+            <div class="mask-download-row">
+              <button id="downloadMaskBtn" class="btn btn-outline btn-xs btn-block" type="button" disabled>
+                ⬛ 下載黑白硬遮罩（進階遮罩修圖用）
+              </button>
+            </div>
+            <div class="diff-explain-box">
+              <div><strong>🖼️ 標註輔助圖（Gemini 網頁版首選）</strong>：在原圖畫出藍／綠框與編號，讓 Gemini 聊天直接看懂要改或抽離哪裡。</div>
+              <div><strong>⬛ 黑白硬遮罩（進階工具專用）</strong>：純白＝擦除、純黑＝保留，供支援 Mask Inpainting 的專業繪圖工具或 API 精準修圖用；一般 Gemini 網頁版用「標註輔助圖」即可。</div>
+            </div>
+          </div>
+
+          <!-- Generated Step-by-Step Prompts -->
+          <div class="card">
+            <div class="card-title">
+              <span>📋 給 Gemini 的純淨提示詞（一鍵複製）</span>
+              <button id="refreshPromptsBtn" class="btn btn-ghost btn-xs" type="button">🔄 重新生成</button>
+            </div>
+            <div id="promptsContainer" class="prompts-list">
+              <div class="empty-card-msg">載入簡報後將自動依您標記的區塊生成精準提示詞。</div>
+            </div>
+          </div>
+
+          <!-- Drag & Drop Return Zone -->
+          <div class="card">
+            <div class="card-title">
+              <span>📥 一次多圖拖曳回傳區（自動辨識底圖＋物件＋SVG）</span>
+            </div>
+            <div class="form-row">
+              <label for="uploadTargetSelect">對位方式（預設自動智慧辨識，可一次全選拖入！）</label>
+              <select id="uploadTargetSelect">
+                <option value="auto_batch">✨ 自動智慧辨識全部圖層（推薦：一次全選拖入多張圖！）</option>
+                <option value="clean_bg">🖼️ 強制指定為：第 1 頁乾淨底圖 (clean_bg)</option>
+              </select>
+            </div>
+            <div id="layerDropzone" class="dropzone" tabindex="0">
+              <div class="dropzone-icon">📤</div>
+              <div class="dropzone-text">將 Gemini 產出的<strong>多張圖層 PNG 一次全選拖曳</strong>至此，或<strong>點擊多選檔案</strong></div>
+              <div class="dropzone-sub">自動分辨底圖與前景物件、依原圖位置自動對號入座、救援假透明底並轉出彩色 SVG</div>
+              <input id="layerFileInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
+            </div>
+
+            <!-- Offline Classroom Demo Simulator -->
+            <div class="sim-box">
+              <div class="sim-header">
+                <strong>🧪 快速預覽 / 模擬圖層回傳</strong>
+                <label class="checkbox-label-sm">
+                  <input id="simCheckerboardCheck" type="checkbox" />
+                  <span>模擬假棋盤格去背救援</span>
+                </label>
+              </div>
+              <button id="simulateReturnBtn" class="btn btn-secondary btn-block btn-sm" type="button" disabled>
+                ✨ 一鍵模擬回傳本頁乾淨底圖與已勾選物件
+              </button>
+            </div>
+          </div>
+
+          <!-- Watch Folder Status -->
+          <div class="card">
+            <div class="card-title">
+              <span>📂 workspace/watch_in 自動監聽</span>
+              <label class="checkbox-label-sm">
+                <input id="autoWatchToggle" type="checkbox" checked />
+                <span>自動輪詢</span>
+              </label>
+            </div>
+            <p class="card-subtitle">
+              將檔案命名為 <code>p1_bg.png</code>、<code>p1_obj1.png</code> 丟入專案的 <code>workspace/watch_in</code> 資料夾，系統會自動收件並對號入座！
+            </p>
+            <button id="scanWatchInBtn" class="btn btn-outline btn-block btn-sm" type="button" disabled>
+              🔍 立即掃描 watch_in 資料夾
+            </button>
+          </div>
+        </div>
+
+        <!-- MODE A: API Full-Auto (Nano Banana 3) -->
+        <div id="apiAutoSection" class="hidden">
+          <div class="card card-indigo">
+            <div class="card-title">
+              <span>⚡ API 全自動模式（Nano Banana 3）</span>
+            </div>
+            <p class="card-subtitle">
+              使用 <code>v1beta</code>（360 秒超時，無禁用參數）直連 <code>gemini-nano-banana-3</code> 與 <code>gemini-3.8-flash</code>，一鍵完成底圖淨化、獨立透明去背、緊密裁切與 SVG 向量化。
+            </p>
+
+            <div class="form-row">
+              <label>拆解策略選擇</label>
+              <div class="radio-stack">
+                <label class="radio-card">
+                  <input type="radio" name="apiStrategy" value="multi_layer" checked />
+                  <div>
+                    <strong>✨ 單頁多圖層一次拆解（Nano Banana 3.0 原生推薦）</strong>
+                    <span>單次呼叫自動走訪 result.steps 取得 Layer 0 乾淨底圖與全部透明前景層，並依座標自動對號入座</span>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="apiStrategy" value="mask_and_cutout" />
+                  <div>
+                    <strong>🎯 黑白硬遮罩擦除 ＋ 單一物件逐一透明去背</strong>
+                    <span>精準硬遮罩修補底圖，再逐一對勾選物件單獨呼叫 background="transparent"</span>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="apiStrategy" value="seamless_text_edit" />
+                  <div>
+                    <strong>📝 掃描文件無縫改字／刪字（Nano Banana 3.0 質感融合）</strong>
+                    <span>專為掃描 A4 考卷與文件設計：保留原紙張顆粒與版面，僅無縫改寫藍框文字</span>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="apiStrategy" value="inpaint_only" />
+                  <div>
+                    <strong>🧹 僅擦除文字／物件並補齊乾淨底圖</strong>
+                    <span>使用無損黑白硬遮罩擦除已標記區塊</span>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="apiStrategy" value="cutout_only" />
+                  <div>
+                    <strong>🧩 僅抽離已勾選物件（透明去背）</strong>
+                    <span>保留底圖，僅針對勾選清單執行透明去背與 SVG 向量化</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-row-inline">
+              <label class="checkbox-label">
+                <input id="apiIncludeSvgLayering" type="checkbox" />
+                <span>選配：額外產出分層總圖 SVG (<code>SVG_LAYERING</code>)</span>
+              </label>
+            </div>
+
+            <button id="runApiAutoBtn" class="btn btn-primary btn-block" type="button" disabled>
+              🚀 執行本頁 API 全自動拆解
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Classic Windows-Style Color Palette Dialog -->
+  <div id="winColorModal" class="win-color-backdrop hidden" role="dialog" aria-modal="true" aria-label="Windows 風格調色盤">
+    <div class="win-color-dialog">
+      <div class="win-color-header">
+        <span>🎨 選擇文字顏色（調色盤）</span>
+        <button id="closeWinColorBtn" class="btn-icon" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="win-color-body">
+        <div class="win-color-left">
+          <div class="win-color-section-label">基本色彩（Windows 標準 48 色）</div>
+          <div id="winBasicSwatches" class="win-swatches-grid"></div>
+          <div class="win-color-section-label" style="margin-top:8px;">最近使用</div>
+          <div id="winRecentSwatches" class="win-recent-row"></div>
+        </div>
+        <div class="win-color-right">
+          <div class="win-color-section-label">自訂連續光譜</div>
+          <div class="win-spectrum-wrap">
+            <canvas id="winSvCanvas" width="188" height="148" class="win-sv-canvas"></canvas>
+            <div id="winSvCursor" class="win-sv-cursor"></div>
+          </div>
+          <div class="win-hue-row">
+            <span>色相</span>
+            <input id="winHueSlider" type="range" min="0" max="360" value="215" class="win-hue-slider" />
+          </div>
+          <div class="win-preview-rgb-row">
+            <div class="win-preview-box">
+              <div id="winColorLiveSwatch" class="win-live-swatch"></div>
+              <span id="winColorHexReadout" class="meta-mono">#0F172A</span>
+            </div>
+            <div class="win-rgb-inputs">
+              <label>R <input id="winRgbR" type="number" min="0" max="255" value="15" /></label>
+              <label>G <input id="winRgbG" type="number" min="0" max="255" value="23" /></label>
+              <label>B <input id="winRgbB" type="number" min="0" max="255" value="42" /></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="win-color-footer">
+        <div class="win-color-tools">
+          <button id="winEyedropperBtn" class="btn btn-outline btn-xs" type="button" title="直接點選畫布上的任意文字或顏色吸取">
+            💧 畫面吸管取色
+          </button>
+          <button id="winSystemPickerBtn" class="btn btn-outline btn-xs" type="button" title="開啟系統原生選色視窗">
+            🪟 系統選色器
+          </button>
+        </div>
+        <button id="confirmWinColorBtn" class="btn btn-primary btn-xs" type="button">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settingsTitle">🔑 模式與 Gemini API 金鑰設定</h3>
+        <button id="closeSettingsBtn" class="btn-icon" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          若您使用「零 API 網頁協作模式」，完全不需要輸入金鑰。若要啟用 <code>gemini-3.8-flash</code> 自動掃描與 <code>gemini-nano-banana-3</code> 一鍵拆解，請貼上您的 Google AI Studio API Key（僅暫存於本機瀏覽器，不會寫入專案原始碼）。
+        </p>
+        <div class="form-row">
+          <label for="apiKeyInput">Gemini API Key</label>
+          <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
+        </div>
+        <div class="info-callout">
+          <strong>規範檢查：</strong> 後端已鎖定 <code>api_version="v1beta"</code>、<code>timeout=360_000</code>，並嚴格禁止傳遞 <code>temperature / top_p / seed</code> 給 <code>gemini-nano-banana-3</code>。
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="clearApiKeyBtn" class="btn btn-outline btn-sm" type="button">清除金鑰</button>
+        <button id="saveSettingsBtn" class="btn btn-primary btn-sm" type="button">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div id="loadingText" class="loading-text">正在處理中，請稍候...</div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

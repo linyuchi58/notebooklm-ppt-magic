@@ -1,0 +1,23 @@
+# Runtime data (projects, uploads, exports)
+workspace/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Build output (normally kept in %LOCALAPPDATA%\nb_ppt_magic_build)
+build/
+dist/
+release/
+*.spec.bak
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.tmp
+.claude/settings.local.json

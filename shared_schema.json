@@ -1,0 +1,37 @@
+{
+  "project_id": "demo_01",
+  "pdf_path": "workspace/sample.pdf",
+  "slide_size_inches": [13.333, 7.5],
+  "slides": [
+    {
+      "page": 1,
+      "original_img": "workspace/pages/page_01.png",
+      "clean_bg_img": "workspace/out/page_01_bg.png",
+      "svg_master": "workspace/out/page_01_master.svg",
+      "text_edits": [
+        {
+          "id": "t1",
+          "bbox_1000": [95, 75, 195, 860],
+          "old_text": "原始簡報標題",
+          "new_text": "修改後的簡報標題",
+          "erase_only": false,
+          "font_pt": 28,
+          "bold": true,
+          "color_hex": "#1E293B",
+          "align": "left"
+        }
+      ],
+      "extracted_objects": [
+        {
+          "id": "obj1",
+          "label": "顯微鏡插圖",
+          "is_full_canvas_layer": true,
+          "bbox_1000": [310, 560, 860, 920],
+          "raw_cutout_img": "workspace/out/p1_obj1_raw.png",
+          "alpha_png": "workspace/out/p1_obj1_alpha.png",
+          "vector_svg": "workspace/out/p1_obj1.svg"
+        }
+      ]
+    }
+  ]
+}
