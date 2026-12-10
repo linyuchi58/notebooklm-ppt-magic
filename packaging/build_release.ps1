@@ -46,4 +46,8 @@ $Zip = Join-Path $OutDir "SlideCutStudio-Portable-$Version.zip"
 if (Test-Path $Zip) { Remove-Item $Zip -Force }
 Compress-Archive -Path (Join-Path $DistDir "SlideCutStudio") -DestinationPath $Zip -CompressionLevel Optimal
 
+# Version-free copies so README can use the fixed .../releases/latest/download/<name> links
+Copy-Item (Join-Path $OutDir "SlideCutStudio-Setup-$Version.exe") (Join-Path $OutDir "SlideCutStudio-Setup.exe") -Force
+Copy-Item $Zip (Join-Path $OutDir "SlideCutStudio-Portable.zip") -Force
+
 Get-ChildItem $OutDir | Select-Object Name, @{n = "MB"; e = { [math]::Round($_.Length / 1MB, 1) } }
